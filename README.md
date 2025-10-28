@@ -1,4 +1,4 @@
-# Projeto C++ - NomeSignificativo
+# Projeto C++
 
 Descrição breve
 ---------------
