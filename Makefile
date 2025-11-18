@@ -1,51 +1,64 @@
-# Makefile simples para compilar qualquer .cpp em src/ e colocar binários em bin/
-CXX := g++
-CXXFLAGS := -std=c++17 -Wall -Iinclude
-SRCDIR := src
-BINDIR := bin
-INCDIR := include
-SOURCES := $(wildcard $(SRCDIR)/*.cpp)
-OBJECTS := $(patsubst $(SRCDIR)/%.cpp,$(BINDIR)/%.o,$(SOURCES))
-TARGET := $(BINDIR)/project.exe
-LIBSTATIC := $(BINDIR)/libproject.a
-LIBSHARED := $(BINDIR)/libproject.so
-DLL := $(BINDIR)/libproject.dll
+CXX = g++
+CXXFLAGS = -std=c++17 -g -Wall
+LDFLAGS = 
+RM = rm -f
 
-# objetos sem o main (para as libs)
-LIBOBJECTS := $(filter-out $(BINDIR)/main.o, $(OBJECTS))
+BIN_DIR = bin
+BUILD_DIR = build
+SRC_DIR = src
+FUNC_TEST_DIR = test/funcional
+UNIT_TEST_DIR = test/unit
 
-.PHONY: all dirs clean test
+INCLUDES = -I$(SRC_DIR) -I$(FUNC_TEST_DIR) -I$(UNIT_TEST_DIR)
 
-all: dirs $(TARGET) $(LIBSTATIC) $(LIBSHARED) $(DLL)
+LIB_OBJ = $(BUILD_DIR)/$(SRC_DIR)/system.o $(BUILD_DIR)/$(SRC_DIR)/flow.o $(BUILD_DIR)/$(SRC_DIR)/model.o
 
-dirs:
-	mkdir -p $(BINDIR)
+MAIN_PROD_OBJ = $(BUILD_DIR)/$(SRC_DIR)/main.o
 
-# compile each .cpp in src to an object in bin/
-$(BINDIR)/%.o: $(SRCDIR)/%.cpp
-	$(CXX) $(CXXFLAGS) -c $< -o $@
+FUNC_TEST_OBJ = $(BUILD_DIR)/$(FUNC_TEST_DIR)/main.o $(BUILD_DIR)/$(FUNC_TEST_DIR)/funcional_tests.o
 
-# main executable (links all object files)
-$(TARGET): $(OBJECTS)
-	$(CXX) $(CXXFLAGS) -o $@ $(OBJECTS)
+UNIT_TEST_OBJ = $(BUILD_DIR)/$(UNIT_TEST_DIR)/main.o $(BUILD_DIR)/$(UNIT_TEST_DIR)/unit_tests.o
 
-# static library (.a)
-$(LIBSTATIC): $(LIBOBJECTS)
-	ar rcs $@ $(LIBOBJECTS)
+TARGET_PROD = $(BIN_DIR)/myvensim
+TARGET_FUNC = $(BIN_DIR)/func_test
+TARGET_UNIT = $(BIN_DIR)/unit_test
 
-# shared library (.so)
-$(LIBSHARED): $(LIBOBJECTS)
-	$(CXX) -shared -fPIC -o $@ $(LIBOBJECTS)
+BUILD_DIRS = $(BUILD_DIR)/$(SRC_DIR) \
+             $(BUILD_DIR)/$(FUNC_TEST_DIR) \
+             $(BUILD_DIR)/$(UNIT_TEST_DIR)
 
-# optional DLL (for Windows builds)
-$(DLL): $(LIBOBJECTS)
-	$(CXX) -shared -o $@ $(LIBOBJECTS) || echo "Could not build .dll on this platform."
+.PHONY: all clean
 
-# Build tests: compiles test/main.cpp and src/bib.cpp into bin/testRegressivo.exe
-test: dirs $(BINDIR)/testRegressivo.exe
+all: $(TARGET_PROD) $(TARGET_FUNC) $(TARGET_UNIT)
 
-$(BINDIR)/testRegressivo.exe: $(SRCDIR)/bib.cpp test/main.cpp
-	$(CXX) $(CXXFLAGS) -Iinclude -o $@ test/main.cpp $(SRCDIR)/bib.cpp
+$(BIN_DIR):
+	@mkdir -p $(BIN_DIR)
+
+
+$(TARGET_PROD): $(MAIN_PROD_OBJ) $(LIB_OBJ) | $(BIN_DIR)
+	$(CXX) $(CXXFLAGS) -o $@ $^ $(LDFLAGS)
+
+$(TARGET_FUNC): $(FUNC_TEST_OBJ) $(LIB_OBJ) | $(BIN_DIR)
+	$(CXX) $(CXXFLAGS) -o $@ $^ $(LDFLAGS)
+
+$(TARGET_UNIT): $(UNIT_TEST_OBJ) $(LIB_OBJ) | $(BIN_DIR)
+	$(CXX) $(CXXFLAGS) -o $@ $^ $(LDFLAGS)
+
+
+
+$(BUILD_DIR)/$(SRC_DIR)/%.o: $(SRC_DIR)/%.cpp | $(BUILD_DIR)/$(SRC_DIR)
+	$(CXX) $(CXXFLAGS) $(INCLUDES) -c $< -o $@
+
+$(BUILD_DIR)/$(FUNC_TEST_DIR)/%.o: $(FUNC_TEST_DIR)/%.cpp | $(BUILD_DIR)/$(FUNC_TEST_DIR)
+	$(CXX) $(CXXFLAGS) $(INCLUDES) -c $< -o $@
+
+$(BUILD_DIR)/$(UNIT_TEST_DIR)/%.o: $(UNIT_TEST_DIR)/%.cpp | $(BUILD_DIR)/$(UNIT_TEST_DIR)
+	$(CXX) $(CXXFLAGS) $(INCLUDES) -c $< -o $@
+
+$(BUILD_DIRS):
+	@mkdir -p $@
+
 
 clean:
-	rm -rf $(BINDIR)/*
+	@echo "Limpando diretórios build/ e bin/..."
+	$(RM) -r $(BIN_DOR) $(BUILD_DIR)
